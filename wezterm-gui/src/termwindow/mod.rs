@@ -964,7 +964,10 @@ impl TermWindow {
                 Ok(true)
             }
             WindowEvent::SetInnerSizeCompleted => {
-                self.resizes_pending -= 1;
+                // saturating: a completion must never underflow, and a spurious
+                // extra one should not wrap the counter to a huge value that
+                // would block repaints forever
+                self.resizes_pending = self.resizes_pending.saturating_sub(1);
                 if self.is_repaint_pending {
                     self.is_repaint_pending = false;
                     if self.webgpu.is_some() {

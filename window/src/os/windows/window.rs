@@ -936,6 +936,17 @@ impl WindowOps for Window {
                         "ignoring set_inner_size({width}, {height}) call \
                                 because window_state is {window_state:?}"
                     );
+                    // The resize was refused, but the caller is still waiting for
+                    // this completion event: TermWindow increments
+                    // `resizes_pending` before calling us and only decrements it
+                    // here. Leaving it unbalanced permanently blocks repaints,
+                    // because WindowEvent::NeedRepaint is deferred while
+                    // resizes_pending > 0. The other backends (macOS, X11,
+                    // Wayland) always dispatch it.
+                    if let Some(inner) = rc_from_hwnd(hwnd.0) {
+                        let mut inner = inner.borrow_mut();
+                        inner.events.dispatch(WindowEvent::SetInnerSizeCompleted);
+                    }
                 }
             })
             .detach();
